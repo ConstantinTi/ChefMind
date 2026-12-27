@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, afterEach, vi } from 'vitest';
 import {
-  isKptnCookUrl, kptnCookToDraft, parseKptnCookId, type RawKptnCookRecipe,
+  isKptnCookUrl, kptnCookToDraft, parseKptnCookId, type RawKptnCookRecipe, resolveKptnCookUrl, KptnCookError,
 } from './kptncook';
 import { RecipeInputSchema } from '@/contracts/common';
 import fixture from './fixtures/kptncook-recipe.json';
@@ -312,5 +312,49 @@ describe('a step that offers both oven settings at once', () => {
     });
     expect(draft.steps[0]?.temperatureC).toBe(180);
     expect(draft.steps[0]?.temperatureMode).toBe('ober_unterhitze');
+  });
+});
+
+describe('resolveKptnCookUrl', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const redirectTo = (location: string) => vi.fn().mockResolvedValue(
+    new Response(null, { status: 301, headers: { location } }),
+  );
+
+  it('follows the short link to the address that carries the id', async () => {
+    const fetch = redirectTo('https://mobile.kptncook.com/recipe/pinterest/Veggie-Doener/c0ce93e4');
+    vi.stubGlobal('fetch', fetch);
+    // The trailing full stop is what a pasted sentence leaves behind.
+    const url = await resolveKptnCookUrl('https://share.kptncook.com/Dh4a/dtiriknq.');
+    expect(fetch.mock.calls[0]?.[0]).toBe('https://share.kptncook.com/Dh4a/dtiriknq');
+    expect(parseKptnCookId(url)).toEqual({ kind: 'uid', value: 'c0ce93e4' });
+  });
+
+  it('leaves a full link alone', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const full = 'https://mobile.kptncook.com/recipe/pinterest/x/c0ce93e4?lang=de';
+    expect(await resolveKptnCookUrl(full)).toBe(full);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a short link that leads nowhere useful', async () => {
+    vi.stubGlobal('fetch', redirectTo('https://example.com/app-store'));
+    await expect(resolveKptnCookUrl('https://share.kptncook.com/a/bcdefghi'))
+      .rejects.toThrow(KptnCookError);
+  });
+});
+
+describe('ingredient names', () => {
+  it('never pluralises half a cucumber', () => {
+    const item = (quantity: number, measure?: string) => ({
+      quantity, measure,
+      ingredient: { numberTitle: { singular: 'Gurke', plural: 'Gurken' } },
+    });
+    const name = (i: ReturnType<typeof item>) => kptnCookToDraft({ ingredients: [i] }).draft.ingredients[0]?.name;
+    expect(name(item(0.25))).toBe('Gurke');
+    expect(name(item(1))).toBe('Gurken');
+    expect(name(item(60, 'g'))).toBe('Gurken');
   });
 });
