@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { UNIT_IDS, isUnit } from '@/domain/units/units';
 import type { Quantity, Unit } from '@/domain/units/types';
 import type { RecipeDraft } from '@/domain/recipe/types';
+import { RecipeChangesSchema, type RecipeChanges } from '@/contracts/adjust';
 
 /**
  * The shape the model is constrained to return.
@@ -83,12 +84,113 @@ export const AiRecipeSchema = z.object({
 
 export type AiRecipe = z.infer<typeof AiRecipeSchema>;
 
+/**
+ * Changes to an existing recipe. Sentinels again: "" and 0 mean "leave as it
+ * is", "-" means "remove this value".
+ */
+export const AiAdjustmentSchema = z.object({
+  title: z.string().describe('Neuer Titel, sonst leerer String.'),
+  description: z.string().describe('Neue Beschreibung, sonst leerer String.'),
+  yieldNote: z.string().describe('Neue Ergiebigkeit, sonst leerer String.'),
+  notes: z.string().describe('Vollständige neue Notizen, sonst leerer String.'),
+  prepMinutes: z.number().int().describe('Neue Vorbereitungszeit, sonst 0.'),
+  cookMinutes: z.number().int().describe('Neue Kochzeit, sonst 0.'),
+  restMinutes: z.number().int().describe('Neue Ruhezeit, sonst 0.'),
+  ingredientChanges: z.array(z.object({
+    action: z.enum(['change', 'add', 'remove']),
+    number: z.number().int()
+      .describe('Nummer der Zutat. Bei "add": hinter welcher Zutat eingefügt wird, 0 = ganz vorne.'),
+    name: z.string().describe('Neuer Name, sonst leerer String.'),
+    preparation: z.string().describe('Neue Zubereitung, "-" zum Entfernen, sonst leerer String.'),
+    changeQuantity: z.boolean().describe('true, wenn sich Menge oder Einheit ändert. Bei "add" immer true.'),
+    amountMin: z.number().describe('Menge, 0 wenn ohne Mengenangabe.'),
+    amountMax: z.number().describe('Nur bei einem Bereich der obere Wert, sonst 0.'),
+    unit: z.enum(UNIT_OR_EMPTY).describe('Einheit, leerer String bei Stückzahlen.'),
+    toTaste: z.boolean().describe('true bei "nach Geschmack".'),
+    groupLabel: z.string().describe('Nur bei "add": Zwischenüberschrift, sonst leerer String.'),
+    stepNumbers: z.array(z.number().int())
+      .describe('Nur bei "add": Nummern der bisherigen Schritte, die die Zutat verwenden.'),
+  })),
+  stepChanges: z.array(z.object({
+    action: z.enum(['change', 'add', 'remove']),
+    number: z.number().int()
+      .describe('Nummer des Schritts. Bei "add": hinter welchem Schritt eingefügt wird, 0 = ganz vorne.'),
+    text: z.string().describe('Vollständiger neuer Text, sonst leerer String.'),
+    durationMinutes: z.number().int().describe('Neue Dauer, -1 zum Entfernen, sonst 0.'),
+    temperatureC: z.number().int().describe('Neue Temperatur, -1 zum Entfernen, sonst 0.'),
+    ingredientNumbers: z.array(z.number().int())
+      .describe('Nur bei "add": Nummern der bisherigen Zutaten, die der Schritt verwendet.'),
+  })),
+  warnings: z.array(z.string()).describe('Was unklar war oder nicht umgesetzt wurde.'),
+});
+
+export type AiAdjustment = z.infer<typeof AiAdjustmentSchema>;
+
+/** Model output -> the operations the domain applies. Throws on nonsense values. */
+export function toRecipeChanges(ai: AiAdjustment): RecipeChanges {
+  const fields = Object.fromEntries(Object.entries({
+    title: ai.title.trim(),
+    description: ai.description.trim(),
+    yieldNote: ai.yieldNote.trim(),
+    notes: ai.notes.trim(),
+    prepMinutes: ai.prepMinutes,
+    cookMinutes: ai.cookMinutes,
+    restMinutes: ai.restMinutes,
+  }).filter(([, v]) => v !== '' && v !== 0));
+  const optionalNumber = (v: number) => (v === 0 ? undefined : v < 0 ? null : v);
+
+  return RecipeChangesSchema.parse({
+    fields,
+    ingredients: ai.ingredientChanges.map((c) => {
+      const { action, number } = c;
+      if (action === 'remove') return { action, number };
+      if (action === 'add') {
+        return {
+          action,
+          number,
+          stepNumbers: c.stepNumbers,
+          ingredient: {
+            name: c.name.trim(),
+            quantity: toQuantity(c),
+            ...(text(c.preparation) && c.preparation !== '-' ? { preparation: c.preparation.trim() } : {}),
+            ...(text(c.groupLabel) ? { groupLabel: c.groupLabel.trim() } : {}),
+          },
+        };
+      }
+      return {
+        action,
+        number,
+        ...(text(c.name) ? { name: c.name.trim() } : {}),
+        ...(text(c.preparation)
+          ? { preparation: c.preparation.trim() === '-' ? null : c.preparation.trim() } : {}),
+        ...(c.changeQuantity ? { quantity: toQuantity(c) } : {}),
+      };
+    }),
+    steps: ai.stepChanges.map((c) => {
+      const { action, number } = c;
+      if (action === 'remove') return { action, number };
+      const durationMinutes = optionalNumber(c.durationMinutes);
+      const temperatureC = optionalNumber(c.temperatureC);
+      const values = {
+        ...(durationMinutes !== undefined ? { durationMinutes } : {}),
+        ...(temperatureC !== undefined ? { temperatureC } : {}),
+      };
+      if (action === 'add') {
+        return { action, number, ingredientNumbers: c.ingredientNumbers, step: { text: c.text.trim(), ...values } };
+      }
+      return { action, number, ...(text(c.text) ? { text: c.text.trim() } : {}), ...values };
+    }),
+  });
+}
+
 /** "" means "not present" — see the sentinel note above. */
 const text = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 /** 0 means "not present". No recipe field here has a meaningful zero. */
 const num = (value: number): number | null => (value === 0 || !Number.isFinite(value) ? null : value);
 
-function toQuantity(ing: z.infer<typeof AiIngredientSchema>): Quantity {
+function toQuantity(
+  ing: Pick<z.infer<typeof AiIngredientSchema>, 'toTaste' | 'unit' | 'amountMin' | 'amountMax'>,
+): Quantity {
   if (ing.toTaste) return { kind: 'toTaste' };
 
   const unit: Unit | null = isUnit(ing.unit) ? ing.unit : null;

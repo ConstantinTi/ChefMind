@@ -15,6 +15,13 @@
       "when": 1789290119454,
       "tag": "0001_neat_oracle",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798367606275,
+      "tag": "0002_medical_skullbuster",
+      "breakpoints": true
     }
   ]
 }

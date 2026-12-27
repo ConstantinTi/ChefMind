@@ -44,3 +44,14 @@ vermutlich kaputt.
 export const NUTRITION_PROMPT = `Schätze die Nährwerte pro Portion für das folgende Rezept.
 Gehe von den genannten Mengen und der genannten Portionszahl aus. Antworte nur mit
 den Zahlen im vorgegebenen Format; kcal ganzzahlig, Makros in Gramm.`;
+
+export const ADJUST_PROMPT = `Unten steht ein vorhandenes Rezept mit nummerierten Zutaten und Schritten,
+danach der Wunsch des Kochs. Setze den Wunsch als einzelne Änderungen um.
+
+- Ändere nur, was der Wunsch verlangt oder was daraus zwingend folgt.
+- Passe jeden Schritt an, dessen Text durch die Änderung nicht mehr stimmt.
+- Alle Nummern beziehen sich auf das Rezept, wie es unten steht.
+- Die Mengen im Rezept gelten für die Basis-Portionszahl. Nennt der Koch Mengen,
+  meint er die Portionszahl, die er gerade eingestellt hat: rechne sie auf die
+  Basis um.
+- Was unklar ist, rätst du nicht, sondern vermerkst es in "warnings".`;

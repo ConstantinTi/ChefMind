@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import type { Recipe } from '@/domain/recipe/types';
 import type { Quantity } from '@/domain/units/types';
 import { scaleRecipe } from '@/domain/recipe/derive';
+import { AdjustRecipe } from './AdjustRecipe';
 import { Badge, buttonClass, TEMPERATURE_MODE_LABELS } from './ui';
 
 /**
@@ -20,10 +21,12 @@ import { Badge, buttonClass, TEMPERATURE_MODE_LABELS } from './ui';
  * it always started cooking mode at the recipe's base servings, quietly undoing
  * the scaling you had just done.
  */
-export function ServingsScaler({ recipe, initialServings }: {
+export function ServingsScaler({ recipe, initialServings, canAdjust }: {
   recipe: Recipe;
   /** What to open at — the household default, not necessarily the recipe's own. */
   initialServings: number;
+  /** False without an AI key — then the field is not offered at all. */
+  canAdjust: boolean;
 }) {
   const [servings, setServings] = useState(initialServings);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -135,6 +138,8 @@ export function ServingsScaler({ recipe, initialServings }: {
           ))}
         </div>
       </div>
+
+      {canAdjust ? <AdjustRecipe recipeId={recipe.id} servings={servings} /> : null}
 
       <div className="grid gap-8 md:grid-cols-[minmax(0,20rem)_1fr]">
         <div>

@@ -1,5 +1,5 @@
 import type { RecipeDraft } from '@/domain/recipe/types';
-import type { AiRecipe, NutritionEstimate } from './schemas';
+import type { AiAdjustment, AiRecipe, NutritionEstimate } from './schemas';
 
 export interface ImageInput {
   /** Raw base64, without a data: prefix. */
@@ -14,6 +14,8 @@ export interface AiProvider {
   readonly model: string;
   extractFromImages(images: ImageInput[], mode: 'recipe' | 'dish', hint?: string): Promise<AiRecipe>;
   extractFromText(text: string, hint?: string): Promise<AiRecipe>;
+  /** `request` is the rendered recipe followed by what the cook asked for. */
+  adjustRecipe(request: string): Promise<AiAdjustment>;
   estimateNutrition(draft: RecipeDraft): Promise<NutritionEstimate>;
 }
 

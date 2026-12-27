@@ -1,9 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { RecipeDraft } from '@/domain/recipe/types';
-import { AiNutritionSchema, AiRecipeSchema, toNutrition, type AiRecipe } from './schemas';
 import {
-  NUTRITION_PROMPT, PHOTO_DISH_PROMPT, PHOTO_RECIPE_PROMPT, SYSTEM_PROMPT, TEXT_RECIPE_PROMPT,
+  AiAdjustmentSchema, AiNutritionSchema, AiRecipeSchema, toNutrition, type AiRecipe,
+} from './schemas';
+import {
+  ADJUST_PROMPT, NUTRITION_PROMPT, PHOTO_DISH_PROMPT, PHOTO_RECIPE_PROMPT, SYSTEM_PROMPT, TEXT_RECIPE_PROMPT,
 } from './prompts';
 import type { AiProvider, ImageInput } from './provider';
 
@@ -54,6 +56,20 @@ export function createAnthropicProvider(): AiProvider {
         type: 'text',
         text: `${TEXT_RECIPE_PROMPT}${hint ? `\n\nHinweis: ${hint}` : ''}\n\n---\n${text}`,
       }]);
+    },
+
+    async adjustRecipe(request) {
+      const response = await client.messages.parse({
+        model,
+        max_tokens: 16_000,
+        system: SYSTEM_PROMPT,
+        thinking: { type: 'adaptive' },
+        messages: [{ role: 'user', content: `${ADJUST_PROMPT}\n\n${request}` }],
+        output_config: { format: zodOutputFormat(AiAdjustmentSchema) },
+      });
+      if (response.stop_reason === 'refusal') throw new Error('Die KI hat die Änderung abgelehnt.');
+      if (!response.parsed_output) throw new Error('Die KI hat keine auswertbare Änderung zurückgegeben.');
+      return response.parsed_output;
     },
 
     async estimateNutrition(draft: RecipeDraft) {

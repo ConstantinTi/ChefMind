@@ -2,9 +2,11 @@ import OpenAI from 'openai';
 import { z } from 'zod';
 import { zodResponseFormat } from 'openai/helpers/zod';
 import type { RecipeDraft } from '@/domain/recipe/types';
-import { AiNutritionSchema, AiRecipeSchema, toNutrition, type AiRecipe } from './schemas';
 import {
-  NUTRITION_PROMPT, PHOTO_DISH_PROMPT, PHOTO_RECIPE_PROMPT, SYSTEM_PROMPT, TEXT_RECIPE_PROMPT,
+  AiAdjustmentSchema, AiNutritionSchema, AiRecipeSchema, toNutrition, type AiAdjustment, type AiRecipe,
+} from './schemas';
+import {
+  ADJUST_PROMPT, NUTRITION_PROMPT, PHOTO_DISH_PROMPT, PHOTO_RECIPE_PROMPT, SYSTEM_PROMPT, TEXT_RECIPE_PROMPT,
 } from './prompts';
 import { describeDraft } from './anthropic';
 import type { AiProvider, ImageInput } from './provider';
@@ -31,7 +33,7 @@ export function createOpenRouterProvider(): AiProvider {
 
   async function complete<T>(
     content: OpenAI.Chat.Completions.ChatCompletionContentPart[],
-    schema: typeof AiRecipeSchema | typeof AiNutritionSchema,
+    schema: typeof AiRecipeSchema | typeof AiNutritionSchema | typeof AiAdjustmentSchema,
     schemaName: string,
   ): Promise<T> {
     const response = await client.chat.completions.parse({
@@ -68,6 +70,14 @@ export function createOpenRouterProvider(): AiProvider {
         type: 'text',
         text: `${TEXT_RECIPE_PROMPT}${hint ? `\n\nHinweis: ${hint}` : ''}\n\n---\n${text}`,
       }], AiRecipeSchema, 'rezept');
+    },
+
+    async adjustRecipe(request) {
+      return complete<AiAdjustment>(
+        [{ type: 'text', text: `${ADJUST_PROMPT}\n\n${request}` }],
+        AiAdjustmentSchema,
+        'aenderungen',
+      );
     },
 
     async estimateNutrition(draft: RecipeDraft) {

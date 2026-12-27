@@ -144,7 +144,7 @@ export function createChefMindMcpServer(opts: McpServerOptions = {}): McpServer 
     inputSchema: UpdateRecipeInput,
     annotations: { readOnlyHint: false, destructiveHint: true },
   }, async (args) => {
-    const recipe = await recipeService.updateRecipe(args);
+    const recipe = await recipeService.updateRecipe(args, { trigger: 'mcp' });
     return text(`Rezept aktualisiert: **${recipe.title}** (${recipe.slug}).`);
   });
 
