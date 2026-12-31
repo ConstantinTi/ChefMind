@@ -24,6 +24,7 @@ const IMPORT_METHOD_LABELS: Record<string, string> = {
   jsonld: 'aus den strukturierten Daten der Seite gelesen',
   'ai-text': 'von einer KI aus Text ausgewertet',
   'ai-photo': 'von einer KI aus einem Foto ausgewertet',
+  'ai-idea': 'von einer KI erfunden, noch nicht nachgekocht',
   parser: 'ohne KI aus der Zutatenliste geparst',
 };
 
@@ -96,7 +97,7 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ s
         {/* An AI reconstruction must never quietly pass as a transcribed recipe. */}
         {recipe.sourceType === 'ai' ? (
           <p className="mt-4 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-sm">
-            ⚠️ Dieses Rezept wurde von einer KI aus einem Foto des fertigen Gerichts rekonstruiert.
+            ⚠️ Dieses Rezept hat eine KI geschrieben, nach einem Foto des Gerichts oder als neue Idee.
             Es stammt aus keiner Quelle — Mengen und Zeiten sind geschätzt.
           </p>
         ) : null}
@@ -106,7 +107,9 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ s
         {recipe.importReview ? (
           <Card className="no-print mt-4 border-warn-line bg-warn-bg p-4 text-sm">
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <strong>Beim Import bitte prüfen</strong>
+              <strong>
+                {recipe.importReview.method === 'ai-idea' ? 'Vor dem Kochen bitte prüfen' : 'Beim Import bitte prüfen'}
+              </strong>
               {recipe.importReview.confidence != null ? (
                 <Badge tone="warn">
                   Konfidenz {Math.round(recipe.importReview.confidence * 100)} %

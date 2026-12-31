@@ -5,7 +5,9 @@ import { shoppingListItems, shoppingListSources, shoppingLists } from '@/db/sche
 import {
   aggregateIngredients, groupByCategory, type AggregateInput, type ShoppingLine,
 } from '@/domain/shopping/aggregate';
-import { CATEGORY_LABELS, type GroceryCategory } from '@/domain/shopping/categories';
+import {
+  CATEGORY_LABELS, CATEGORY_ORDER_INDEX, categorizeIngredient, type GroceryCategory,
+} from '@/domain/shopping/categories';
 import { scaleRecipe, normalizeName } from '@/domain/recipe/derive';
 import {
   AddShoppingItemInput, BuildShoppingListInput, CheckShoppingItemInput,
@@ -171,11 +173,15 @@ export async function getShoppingList(
     id: list.id,
     name: list.name,
     createdAt: list.createdAt,
-    groups: [...byCategory.entries()].map(([category, entries]) => ({
-      category,
-      label: CATEGORY_LABELS[category],
-      items: entries,
-    })),
+    // Sorted by aisle, not by first item: a hand-typed item can open an aisle
+    // the recipes never touched, and its sortOrder would put that one last.
+    groups: [...byCategory.entries()]
+      .sort(([a], [b]) => CATEGORY_ORDER_INDEX[a] - CATEGORY_ORDER_INDEX[b])
+      .map(([category, entries]) => ({
+        category,
+        label: CATEGORY_LABELS[category],
+        items: entries,
+      })),
     sources: sourceRows.map((s) => ({ recipeId: s.recipeId, recipeTitle: '', servings: s.servings })),
   };
 }
@@ -185,6 +191,7 @@ export async function addShoppingItem(args: z.infer<typeof AddShoppingItemInput>
     listId: args.listId,
     label: args.label.trim(),
     nameNormalized: normalizeName(args.label),
+    category: categorizeIngredient(args.label),
     display: args.display,
     isManual: true,
     sortOrder: 9999,

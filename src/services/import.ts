@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { photos, recipes } from '@/db/schema';
-import type { Recipe, RecipeDraft } from '@/domain/recipe/types';
+import type { ImportReview, Recipe, RecipeDraft } from '@/domain/recipe/types';
+import type { IdeaDish } from '@/domain/planning/suggest';
 import { suggestScalingPolicy } from '@/domain/scaling/policy';
 import { categorizeIngredient } from '@/domain/shopping/categories';
 import { parseIngredientList } from '@/domain/units/parse';
@@ -78,8 +79,9 @@ export function draftToRecipeInput(draft: RecipeDraft): CreateRecipeArgs {
 }
 
 interface ReviewMeta {
-  method: ImportResult['method'];
-  confidence: number;
+  method: ImportReview['method'];
+  /** null for an invented recipe: there is no source to be faithful to. */
+  confidence: number | null;
   warnings: string[];
 }
 
@@ -101,6 +103,8 @@ async function maybeSave(
     importConfidence: review.confidence,
     importWarnings: review.warnings,
     importReviewedAt: null,
+    // createRecipe() assumes a person typed the numbers. Here a model did.
+    ...(draft.nutrition && review.method.startsWith('ai-') ? { nutritionSource: 'ai' as const } : {}),
   }).where(eq(recipes.id, created.id));
   return (await getRecipe(created.id)) ?? created;
 }
@@ -256,6 +260,30 @@ async function importFromWebPage(
     confidence: ai.confidence,
     warnings: ai.warnings,
   };
+}
+
+/** Has the model write out an accepted idea, and saves it as what it is. */
+export async function createRecipeFromIdea(
+  idea: IdeaDish, opts: { servings: number; wishes?: string },
+): Promise<Recipe> {
+  const provider = await getAiProvider();
+  const ai = await provider.writeRecipe(idea, opts);
+  if (!ai.ingredients.length || !ai.steps.length) {
+    throw new Error('Die KI hat ein unvollständiges Rezept geliefert.');
+  }
+  const draft = draftToRecipeInput(aiRecipeToDraft(ai, {
+    sourceType: 'ai', sourceUrl: null, sourceTitle: null, sourceAuthor: null,
+  }));
+  const recipe = await maybeSave(draft, true, {
+    method: 'ai-idea',
+    confidence: null,
+    // Always at least one line: a review without warnings is never shown.
+    warnings: [
+      'Dieses Rezept hat eine KI erfunden, es wurde noch nicht nachgekocht. Mengen und Garzeiten bitte prüfen.',
+      ...ai.warnings,
+    ],
+  });
+  return recipe!;
 }
 
 export async function importFromText(

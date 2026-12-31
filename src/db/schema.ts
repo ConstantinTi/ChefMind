@@ -22,7 +22,7 @@ export const ROUNDING_RULES = ['none', 'integer', 'ceilInteger', 'fraction', 'ni
 export const DIMENSIONS = ['mass', 'volume', 'count', 'none'] as const;
 export const SOURCE_TYPES = ['own', 'book', 'web', 'person', 'photo', 'ai', 'other'] as const;
 export const MEAL_SLOTS = ['fruehstueck', 'mittag', 'abend', 'snack'] as const;
-export const IMPORT_METHODS = ['jsonld', 'ai-text', 'ai-photo', 'parser'] as const;
+export const IMPORT_METHODS = ['jsonld', 'ai-text', 'ai-photo', 'ai-idea', 'parser'] as const;
 
 export const recipes = sqliteTable('recipes', {
   id: id(),

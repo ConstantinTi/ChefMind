@@ -2,10 +2,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { RecipeDraft } from '@/domain/recipe/types';
 import {
-  AiAdjustmentSchema, AiNutritionSchema, AiRecipeSchema, toNutrition, type AiRecipe,
+  AiAdjustmentSchema, AiDishIdeasSchema, AiNutritionSchema, AiRecipeSchema, toIdeaDishes, toNutrition,
+  type AiRecipe,
 } from './schemas';
 import {
-  ADJUST_PROMPT, NUTRITION_PROMPT, PHOTO_DISH_PROMPT, PHOTO_RECIPE_PROMPT, SYSTEM_PROMPT, TEXT_RECIPE_PROMPT,
+  ADJUST_PROMPT, COOK_SYSTEM_PROMPT, dishIdeasPrompt, NUTRITION_PROMPT, PHOTO_DISH_PROMPT,
+  PHOTO_RECIPE_PROMPT, SYSTEM_PROMPT, TEXT_RECIPE_PROMPT, writeRecipePrompt,
 } from './prompts';
 import type { AiProvider, ImageInput } from './provider';
 
@@ -15,11 +17,13 @@ export function createAnthropicProvider(): AiProvider {
   const client = new Anthropic();
   const model = process.env.CHEFMIND_AI_MODEL ?? DEFAULT_MODEL;
 
-  async function parseRecipe(content: Anthropic.ContentBlockParam[]): Promise<AiRecipe> {
+  async function parseRecipe(
+    content: Anthropic.ContentBlockParam[], system = SYSTEM_PROMPT,
+  ): Promise<AiRecipe> {
     const response = await client.messages.parse({
       model,
       max_tokens: 16_000,
-      system: SYSTEM_PROMPT,
+      system,
       thinking: { type: 'adaptive' },
       messages: [{ role: 'user', content }],
       // Structured outputs mean the response is schema-valid on arrival —
@@ -28,7 +32,7 @@ export function createAnthropicProvider(): AiProvider {
     });
 
     if (response.stop_reason === 'refusal') {
-      throw new Error('Die KI hat die Verarbeitung dieses Bildes abgelehnt.');
+      throw new Error('Die KI hat die Verarbeitung dieser Anfrage abgelehnt.');
     }
     if (!response.parsed_output) {
       throw new Error('Die KI hat kein auswertbares Rezept zurückgegeben.');
@@ -81,6 +85,24 @@ export function createAnthropicProvider(): AiProvider {
         output_config: { format: zodOutputFormat(AiNutritionSchema) },
       });
       return response.parsed_output ? toNutrition(response.parsed_output) : null;
+    },
+
+    async suggestDishes(request) {
+      const response = await client.messages.parse({
+        model,
+        max_tokens: 8_000,
+        system: COOK_SYSTEM_PROMPT,
+        messages: [{ role: 'user', content: dishIdeasPrompt(request) }],
+        output_config: { format: zodOutputFormat(AiDishIdeasSchema) },
+      });
+      if (!response.parsed_output) throw new Error('Die KI hat keine Ideen zurückgegeben.');
+      return toIdeaDishes(response.parsed_output);
+    },
+
+    async writeRecipe(idea, { servings, wishes }) {
+      return parseRecipe(
+        [{ type: 'text', text: writeRecipePrompt(idea, servings, wishes) }], COOK_SYSTEM_PROMPT,
+      );
     },
   };
 }

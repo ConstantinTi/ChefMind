@@ -14,7 +14,8 @@ Container, ein Volume.
 - **Portionen umrechnen**, ohne dass das Ergebnis unbrauchbar wird (siehe unten)
 - **Importieren** aus einer URL, von einem Foto oder aus kopiertem Text —
   KptnCook-Links vollständig, samt aller Schritte und Bild
-- **Wochenplan** mit Frühstück/Mittag/Abend/Snack
+- **Wochenplan** mit Frühstück/Mittag/Abend/Snack — auf Wunsch schlägt die App
+  freie Abende vor: eigene Rezepte zuerst, dazu neue Ideen der KI
 - **Einkaufsliste**, die gleiche Zutaten über alle Rezepte hinweg zusammenfasst
   und nach Warengruppen sortiert
 - **Kochmodus** — ein Schritt pro Bildschirm, Wisch-Navigation, hörbarer Timer,
@@ -26,7 +27,7 @@ Container, ein Volume.
   bleibt erreichbar, wenn das Küchen-WLAN aussetzt
 - **Hell und dunkel**, nach Systemeinstellung; Drucklayout für Rezept und
   Einkaufsliste
-- **MCP-Server** unter `/mcp` mit 17 Tools
+- **MCP-Server** unter `/mcp` mit 18 Tools
 
 ## Der eigentliche Kern: Mengen umrechnen, die man auch abmessen kann
 
@@ -226,9 +227,9 @@ antwortet der Endpunkt mit `Unerwarteter Host` — das ist der
 DNS-Rebinding-Schutz. Private Adressen, `.local`, `.lan`, `.internal`,
 `.home.arpa` und `.ts.net` gelten ohne Eintrag.
 
-17 Tools: `list_recipes`, `get_recipe`, `scale_recipe`, `suggest_recipes`,
+18 Tools: `list_recipes`, `get_recipe`, `scale_recipe`, `suggest_recipes`,
 `create_recipe`, `update_recipe`, `delete_recipe`, `import_recipe_from_url`,
-`import_recipe_text`, `import_recipe_from_photo`, `get_meal_plan`,
+`import_recipe_text`, `import_recipe_from_photo`, `get_meal_plan`, `suggest_meal_plan`,
 `set_meal_plan_entry`, `delete_meal_plan_entry`, `build_shopping_list`,
 `get_shopping_list`, `add_shopping_item`, `check_shopping_item`.
 

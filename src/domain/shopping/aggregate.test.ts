@@ -186,3 +186,36 @@ describe('most specific keyword wins', () => {
     expect(categorizeIngredient('Vanille')).toBe('spices_sauces');
   });
 });
+
+describe('hand-typed shopping items', () => {
+  it('knows the plain words people type that never appear in a recipe', () => {
+    expect(categorizeIngredient('Obst')).toBe('produce');
+    expect(categorizeIngredient('Gemüse')).toBe('produce');
+    expect(categorizeIngredient('Fleisch')).toBe('meat_fish');
+    expect(categorizeIngredient('Aufschnitt')).toBe('meat_fish');
+    expect(categorizeIngredient('Pommes')).toBe('frozen');
+    expect(categorizeIngredient('Orangensaft')).toBe('drinks');
+  });
+
+  it('files household goods, and does not take Zahnpasta for pasta', () => {
+    for (const item of ['Klopapier', 'Küchenrolle', 'Spülmittel', 'Müllbeutel', 'Taschentücher', 'Zahnpasta']) {
+      expect(categorizeIngredient(item), item).toBe('household');
+    }
+  });
+
+  it('files cooking oils with the sauces, not with the olives or the nuts', () => {
+    for (const oil of ['Olivenöl', 'Rapsöl', 'Sonnenblumenöl', 'Sesamöl', 'Walnussöl', 'natives Olivenöl extra']) {
+      expect(categorizeIngredient(oil), oil).toBe('spices_sauces');
+    }
+    expect(categorizeIngredient('Oliven')).toBe('canned_jarred');
+    expect(categorizeIngredient('Thunfisch in Olivenöl')).toBe('meat_fish');
+  });
+
+  it('does not let the broad words swallow more specific ingredients', () => {
+    expect(categorizeIngredient('Gemüsebrühe')).toBe('spices_sauces');
+    expect(categorizeIngredient('Fleischbrühe')).toBe('spices_sauces');
+    expect(categorizeIngredient('Fleischtomaten')).toBe('produce');
+    expect(categorizeIngredient('Obstessig')).toBe('spices_sauces');
+    expect(categorizeIngredient('Tiefkühlgemüse')).toBe('frozen');
+  });
+});

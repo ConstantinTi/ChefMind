@@ -1,4 +1,5 @@
 import type { RecipeDraft } from '@/domain/recipe/types';
+import type { IdeaDish } from '@/domain/planning/suggest';
 import type { AiAdjustment, AiRecipe, NutritionEstimate } from './schemas';
 
 export interface ImageInput {
@@ -9,6 +10,13 @@ export interface ImageInput {
 
 export type ExtractMode = 'recipe' | 'dish' | 'text';
 
+export interface DishRequest {
+  count: number;
+  /** German month name — enough for the model to cook with the season. */
+  month: string;
+  wishes?: string;
+}
+
 export interface AiProvider {
   readonly name: string;
   readonly model: string;
@@ -17,6 +25,10 @@ export interface AiProvider {
   /** `request` is the rendered recipe followed by what the cook asked for. */
   adjustRecipe(request: string): Promise<AiAdjustment>;
   estimateNutrition(draft: RecipeDraft): Promise<NutritionEstimate>;
+  /** Titles and one-liners only, so swapping ideas stays quick and cheap. */
+  suggestDishes(request: DishRequest): Promise<IdeaDish[]>;
+  /** Writes out a full recipe for an accepted idea. */
+  writeRecipe(idea: IdeaDish, opts: { servings: number; wishes?: string }): Promise<AiRecipe>;
 }
 
 export class AiNotConfiguredError extends Error {

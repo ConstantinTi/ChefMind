@@ -26,6 +26,34 @@ export const MoveMealPlanEntryInput = z.object({
   slot: z.enum(MEAL_SLOTS).optional().describe('Ohne Angabe bleibt die Mahlzeit gleich.'),
 });
 
+const wishes = z.string().trim().max(200).optional()
+  .describe('Wünsche für neue Ideen, z. B. "vegetarisch, schnell".');
+
+export const SuggestWeekInput = z.object({
+  weekStart: isoDate.optional().describe('Montag der Woche. Ohne Angabe: die aktuelle Woche.'),
+  wishes,
+  /** false = nur die eigene Sammlung, kein KI-Aufruf. */
+  includeIdeas: z.boolean().default(true),
+});
+
+/** Ohne Wünsche und KI: ein MCP-Client ist selbst das Modell, das Ideen hat. */
+export const SuggestMealPlanToolInput = SuggestWeekInput.pick({ weekStart: true });
+
+export const PlanDinnersInput = z.object({
+  entries: z.array(z.object({ date: isoDate, recipeId: z.string().min(1) })).min(1).max(7),
+});
+
+export const PlanIdeaInput = z.object({
+  date: isoDate,
+  idea: z.object({
+    kind: z.literal('idea'),
+    title: z.string().trim().min(1).max(120),
+    description: z.string().max(500),
+    totalMinutes: z.number().int().positive().nullable(),
+  }),
+  wishes,
+});
+
 export const BuildShoppingListInput = z.object({
   recipes: z.array(z.object({
     recipeId: z.string().min(1),

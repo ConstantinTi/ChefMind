@@ -348,6 +348,13 @@ export async function createRecipe(input: CreateRecipeArgs): Promise<Recipe> {
   return created;
 }
 
+/** The editor posts nutrition back on every save. Only a changed number makes it
+ *  the cook's own — fixing a typo in the title must not vouch for an estimate. */
+function sameNutrition(next: RecipeInput['nutrition'], current: Recipe['nutrition']): boolean {
+  return (['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const)
+    .every((key) => (next?.[key] ?? null) === (current?.[key] ?? null));
+}
+
 export async function updateRecipe(
   { id, patch }: UpdateRecipeArgs,
   origin: RevisionOrigin = { trigger: 'editor' },
@@ -365,7 +372,8 @@ export async function updateRecipe(
   await db.update(recipes).set({
     ...columns,
     ...(patch.title ? { slug: await uniqueSlug(patch.title, existing.id) } : {}),
-    ...(patch.nutrition !== undefined ? { nutritionSource: patch.nutrition ? 'manual' as const : null } : {}),
+    ...(patch.nutrition !== undefined && !sameNutrition(patch.nutrition, existing.nutrition)
+      ? { nutritionSource: patch.nutrition ? 'manual' as const : null } : {}),
     totalMinutes,
     updatedAt: new Date(),
   }).where(eq(recipes.id, existing.id));
@@ -431,6 +439,21 @@ export async function suggestRecipes(args: SuggestRecipesArgs) {
 
   suggestions.sort((a, b) => b.score - a.score || a.missingCount - b.missingCount);
   return { suggestions: suggestions.slice(0, args.limit) };
+}
+
+/** The whole collection, trimmed to what the week suggestion decides on. */
+export async function listDinnerCandidates() {
+  const rows = await db.select({
+    id: recipes.id,
+    slug: recipes.slug,
+    title: recipes.title,
+    totalMinutes: recipes.totalMinutes,
+    isFavorite: recipes.isFavorite,
+    rating: recipes.rating,
+    servingUnit: recipes.servingUnit,
+  }).from(recipes).where(sql`${recipes.archivedAt} is null`);
+  const tagsByRecipe = await tagNamesFor(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, tags: tagsByRecipe.get(r.id) ?? [] }));
 }
 
 /** Every tag actually in use, with how many recipes carry it. Powers the

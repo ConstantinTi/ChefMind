@@ -9,10 +9,11 @@ import { ZodError } from 'zod';
 import {
   AddShoppingItemInput, BuildShoppingListInput, CheckShoppingItemInput, ClearCheckedItemsInput,
   DeleteMealPlanEntryInput, DeleteShoppingItemInput, DeleteShoppingListInput,
-  MoveMealPlanEntryInput, SetMealPlanEntryInput,
+  MoveMealPlanEntryInput, PlanDinnersInput, PlanIdeaInput, SetMealPlanEntryInput, SuggestWeekInput,
 } from '@/contracts/planning';
 import * as recipeService from '@/services/recipes';
 import * as planService from '@/services/mealplan';
+import * as suggestService from '@/services/suggest-week';
 import * as shoppingService from '@/services/shopping';
 import * as importService from '@/services/import';
 import * as photoService from '@/services/photos';
@@ -115,6 +116,25 @@ export async function deleteMealPlanEntryAction(raw: unknown) {
   await planService.deleteMealPlanEntry(DeleteMealPlanEntryInput.parse(fromForm(raw)));
   revalidatePath('/plan');
   revalidatePath('/einkaufsliste');
+}
+
+export async function suggestWeekAction(raw: unknown) {
+  return suggestService.suggestWeek(SuggestWeekInput.parse(raw));
+}
+
+export async function planDinnersAction(raw: unknown) {
+  const results = await suggestService.planDinners(PlanDinnersInput.parse(raw));
+  revalidatePath('/plan');
+  revalidatePath('/einkaufsliste');
+  return results;
+}
+
+export async function planIdeaAction(raw: unknown) {
+  const result = await suggestService.planIdea(PlanIdeaInput.parse(raw));
+  revalidatePath('/');
+  revalidatePath('/plan');
+  revalidatePath('/einkaufsliste');
+  return result;
 }
 
 // ── Einkaufsliste ────────────────────────────────────────────────────────────

@@ -3,6 +3,8 @@ import type { ShoppingListView } from '@/services/shopping';
 import type { MealPlanWeek } from '@/services/mealplan';
 import { SLOT_LABELS } from '@/services/mealplan';
 import type { RecipeSummary } from '@/services/recipes';
+import type { WeekSuggestionResult } from '@/services/suggest-week';
+import type { Dish } from '@/domain/planning/suggest';
 
 /**
  * Renders for a language model to read.
@@ -130,4 +132,14 @@ export function renderMealPlan(plan: MealPlanWeek): string {
 
 function formatNumber(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+}
+
+export function renderWeekSuggestion(result: WeekSuggestionResult): string {
+  const dishLine = (dish: Dish) => (dish.kind === 'own' ? `${dish.title} (${dish.slug})` : dish.title);
+  const out = [`# Vorschlag für die Woche ab ${result.weekStart}`, ''];
+  if (!result.dishes.length && !result.notice) out.push('Kein Abend mehr frei.');
+  for (const { date, dish } of result.dishes) out.push(`- ${date}: ${dishLine(dish)}`);
+  if (result.notice) out.push('', result.notice);
+  if (result.spares.length) out.push('', `Zum Tauschen: ${result.spares.map(dishLine).join(', ')}`);
+  return out.join('\n');
 }

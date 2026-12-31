@@ -5,6 +5,9 @@ import { listRecipes } from '@/services/recipes';
 import {
   deleteMealPlanEntryAction, moveMealPlanEntryAction, setMealPlanEntryAction,
 } from '@/app/actions';
+import { WeekSuggestion } from '@/components/WeekSuggestion';
+import { freeDinnerDates } from '@/domain/planning/suggest';
+import { isAiConfigured } from '@/lib/ai/provider';
 import { Disclosure, IconSubmit, SubmitButton } from '@/components/forms';
 import {
   Card, PageHeader, buttonClass, formatDateLong, formatDateShort, inputClassCompact, isoWeekNumber,
@@ -31,6 +34,11 @@ export default async function MealPlanPage({
 
   const thisWeek = startOfWeek() === weekStart;
   const today = toIsoDate(new Date());
+  const freeEvenings = freeDinnerDates(
+    plan.days.map((d) => d.date),
+    plan.days.filter((d) => d.entries.some((e) => e.slot === 'abend')).map((d) => d.date),
+    today,
+  ).length;
   const plannedCount = plan.days.reduce((n, d) => n + d.entries.length, 0);
 
   return (
@@ -57,6 +65,13 @@ export default async function MealPlanPage({
         </Card>
       ) : (
         <>
+          <WeekSuggestion
+            key={weekStart}
+            weekStart={weekStart}
+            freeEvenings={freeEvenings}
+            aiConfigured={isAiConfigured()}
+          />
+
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
             {plan.days.map((day, dayIndex) => {
               const isToday = day.date === today;
