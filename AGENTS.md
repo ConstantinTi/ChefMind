@@ -168,6 +168,16 @@ bleibt unangetastet, im Regler steht sie weiterhin als „Original" daneben.
   `src/lib/upload-limits.ts` und werden von `next.config.ts`, dem Action und dem
   Formular gelesen. Der Import läuft über `/api/import`, einen Route Handler —
   der kennt diese Grenze nicht, weshalb Fotos beim Import immer funktionierten.
+- **Ein KptnCook-Kurzlink trägt keine Rezept-ID.** Bei
+  `share.kptncook.com/Dh4a/dtiriknq` ist das letzte Segment ein
+  Weiterleitungscode, der nur wie eine uid aussieht. `resolveKptnCookUrl()`
+  folgt deshalb erst der Weiterleitung. Ohne das landete jeder geteilte Link
+  auf der Vorschauseite mit drei Schritten.
+- **Die Historie entsteht in `updateRecipe()`**, unterhalb aller Aufrufer, damit
+  Editor, MCP und Anpassen sie nicht umgehen können. Wer Rezeptinhalt an diesem
+  Service vorbei schreibt, verliert den alten Stand. Die KI liefert beim
+  Anpassen nur einzelne Änderungen, nie das ganze Rezept — sonst gingen
+  Skalierungsregeln still verloren.
 - **Die Mengen von KptnCook gelten je EINER Portion.** Die App und die
   Vorschauseite zeigen dasselbe Rezept für zwei — die Seite zu `6c8c648e` listet
   genau das Doppelte der API-Werte (40 g Erbsen werden 80 g, 100 g Lachs werden

@@ -3,6 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { CreateRecipeInput, DeleteRecipeInput, UpdateRecipeInput } from '@/contracts/recipes';
+import { AdjustRequestSchema, ApplyAdjustmentSchema } from '@/contracts/adjust';
+import * as adjustService from '@/services/adjust';
+import { ZodError } from 'zod';
 import {
   AddShoppingItemInput, BuildShoppingListInput, CheckShoppingItemInput, ClearCheckedItemsInput,
   DeleteMealPlanEntryInput, DeleteShoppingItemInput, DeleteShoppingListInput,
@@ -54,6 +57,45 @@ export async function toggleFavoriteAction(id: string, isFavorite: boolean) {
 export async function markImportReviewedAction(id: string, slug: string) {
   await importService.markImportReviewed(id);
   revalidatePath(`/rezepte/${slug}`);
+}
+
+// ── Anpassen ─────────────────────────────────────────────────────────────────
+
+/*
+ * These two return their failure as a value: Next swallows the message of a
+ * thrown action error in production, and the cook would only see a number.
+ */
+export async function proposeAdjustmentAction(raw: unknown) {
+  try {
+    return { proposal: await adjustService.proposeAdjustment(AdjustRequestSchema.parse(raw)) };
+  } catch (error) {
+    return { error: adjustError(error) };
+  }
+}
+
+export async function applyAdjustmentAction(raw: unknown) {
+  try {
+    const recipe = await adjustService.applyAdjustment(ApplyAdjustmentSchema.parse(raw));
+    revalidatePath('/');
+    revalidatePath(`/rezepte/${recipe.slug}`);
+    return { slug: recipe.slug };
+  } catch (error) {
+    return { error: adjustError(error) };
+  }
+}
+
+export async function restoreRevisionAction(recipeId: string, revisionId: string) {
+  const recipe = await adjustService.restoreRevision(recipeId, revisionId);
+  revalidatePath('/');
+  revalidatePath(`/rezepte/${recipe.slug}`);
+  redirect(`/rezepte/${recipe.slug}`);
+}
+
+function adjustError(error: unknown): string {
+  console.error('[chefmind:adjust]', error);
+  if (error instanceof ZodError) return 'Die Änderung war nicht verwertbar. Bitte anders formulieren.';
+  const message = error instanceof Error ? error.message : String(error);
+  return message.length > 300 ? `${message.slice(0, 300)}…` : message;
 }
 
 // ── Wochenplan ───────────────────────────────────────────────────────────────

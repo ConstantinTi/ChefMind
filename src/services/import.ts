@@ -11,7 +11,7 @@ import type { CreateRecipeArgs } from '@/contracts/recipes';
 import { RecipeInputSchema } from '@/contracts/common';
 import { extractReadableText, extractRecipeFromHtml, JsonLdNotFoundError } from '@/lib/import/jsonld';
 import {
-  fetchKptnCookRecipe, isKptnCookUrl, kptnCookToDraft, KptnCookError, parseKptnCookId,
+  fetchKptnCookRecipe, isKptnCookUrl, kptnCookToDraft, KptnCookError, parseKptnCookId, resolveKptnCookUrl,
   type KptnCookId,
 } from '@/lib/import/kptncook';
 import { aiRecipeToDraft } from '@/lib/ai/schemas';
@@ -128,21 +128,19 @@ export async function importFromUrl(
   // worse: the share page is a teaser that stops after the third step, so both
   // JSON-LD and the model would produce a recipe you cannot cook from.
   if (isKptnCookUrl(args.url)) {
-    const id = parseKptnCookId(args.url);
-    if (id) {
-      try {
-        return await importFromKptnCook(id, args.save ?? false);
-      } catch (error) {
-        if (!(error instanceof KptnCookError)) throw error;
-        // The private API is undocumented and may close without notice. Falling
-        // back still gets the ingredients and the first three steps, which is
-        // far better than refusing the import — but say why it is incomplete.
-        return withExtraWarning(
-          await importFromWebPage(args),
-          `${error.message} Importiert wurde daher nur die öffentliche `
-          + 'Vorschauseite, und die bricht nach dem dritten Schritt ab.',
-        );
-      }
+    try {
+      const id = parseKptnCookId(await resolveKptnCookUrl(args.url));
+      if (id) return await importFromKptnCook(id, args.save ?? false);
+    } catch (error) {
+      if (!(error instanceof KptnCookError)) throw error;
+      // The private API is undocumented and may close without notice. Falling
+      // back still gets the ingredients and the first three steps, which is
+      // far better than refusing the import — but say why it is incomplete.
+      return withExtraWarning(
+        await importFromWebPage(args),
+        `${error.message} Importiert wurde daher nur die öffentliche `
+        + 'Vorschauseite, und die bricht nach dem dritten Schritt ab.',
+      );
     }
   }
   return importFromWebPage(args);

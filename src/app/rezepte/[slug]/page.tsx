@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { getRecipe } from '@/services/recipes';
 import { initialServings } from '@/domain/recipe/derive';
 import { householdServings } from '@/lib/settings';
+import { isAiConfigured } from '@/lib/ai/provider';
 import { ServingsScaler } from '@/components/ServingsScaler';
 import { PhotoGallery } from '@/components/PhotoGallery';
 import { ConfirmSubmit, PrintButton, SubmitButton } from '@/components/forms';
@@ -69,6 +70,9 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ s
             <Link href={`/rezepte/${recipe.slug}/bearbeiten`} className={buttonClass()}>
               Bearbeiten
             </Link>
+            <Link href={`/rezepte/${recipe.slug}/verlauf`} className={buttonClass('ghost')}>
+              Verlauf
+            </Link>
             <PrintButton />
           </div>
         </div>
@@ -130,7 +134,11 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ s
         ) : null}
       </header>
 
-      <ServingsScaler recipe={recipe} initialServings={initialServings(recipe, householdServings())} />
+      <ServingsScaler
+        recipe={recipe}
+        initialServings={initialServings(recipe, householdServings())}
+        canAdjust={isAiConfigured()}
+      />
 
       {recipe.notes ? (
         <section className="mt-8 max-w-prose">

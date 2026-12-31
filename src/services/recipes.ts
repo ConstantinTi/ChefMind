@@ -12,6 +12,7 @@ import type { RecipeInput } from '@/contracts/common';
 import {
   ingredientInputToColumns, rowToImportReview, rowToIngredient, rowToNutrition, rowToStep,
 } from './mappers';
+import { recordRevision, type RevisionOrigin } from './revisions';
 
 export interface RecipeSummary {
   id: string;
@@ -354,7 +355,10 @@ function sameNutrition(next: RecipeInput['nutrition'], current: Recipe['nutritio
     .every((key) => (next?.[key] ?? null) === (current?.[key] ?? null));
 }
 
-export async function updateRecipe({ id, patch }: UpdateRecipeArgs): Promise<Recipe> {
+export async function updateRecipe(
+  { id, patch }: UpdateRecipeArgs,
+  origin: RevisionOrigin = { trigger: 'editor' },
+): Promise<Recipe> {
   const existing = await getRecipe(id);
   if (!existing) throw new Error(`Rezept nicht gefunden: ${id}`);
 
@@ -378,6 +382,8 @@ export async function updateRecipe({ id, patch }: UpdateRecipeArgs): Promise<Rec
 
   const updated = await getRecipe(existing.id);
   if (!updated) throw new Error('Rezept konnte nach dem Ändern nicht gelesen werden.');
+  // Recorded here, below every caller, so no editing path can skip the history.
+  await recordRevision(existing, updated, origin);
   return updated;
 }
 

@@ -157,6 +157,40 @@ export function parseKptnCookId(input: string): KptnCookId | null {
   return loose ? { kind: 'uid', value: loose.toLowerCase() } : null;
 }
 
+/** The app's "share" button hands out these, e.g. share.kptncook.com/Dh4a/dtiriknq. */
+const SHORT_LINK_HOST = 'share.kptncook.com';
+
+/**
+ * Turns a short link into the address that actually names the recipe.
+ *
+ * The last segment of a short link is a tracking code, not a uid — but it is
+ * eight letters long and passes for one, so the API answered "unknown recipe"
+ * and the import fell back to the three-step teaser page. Only the redirect
+ * knows the real id. Any other KptnCook link is returned untouched.
+ */
+export async function resolveKptnCookUrl(input: string): Promise<string> {
+  let url = input.trim().replace(INVISIBLE, '');
+  if (new URL(url).hostname.toLowerCase() !== SHORT_LINK_HOST) return url;
+  url = url.replace(/[^\p{L}\p{N}/]+$/u, '');
+
+  for (let hop = 0; hop < 5; hop += 1) {
+    let location: string | null;
+    try {
+      const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20_000) });
+      location = response.headers.get('location');
+    } catch (error) {
+      const why = error instanceof Error ? error.message : 'unbekannter Fehler';
+      throw new KptnCookError(`Der KptnCook-Kurzlink war nicht erreichbar (${why}).`);
+    }
+    if (!location) break;
+    url = new URL(location, url).toString();
+    // Never follow a redirect off KptnCook.
+    if (!isKptnCookUrl(url)) break;
+    if (new URL(url).hostname.toLowerCase() !== SHORT_LINK_HOST) return url;
+  }
+  throw new KptnCookError('Der KptnCook-Kurzlink führt zu keinem Rezept.');
+}
+
 /** The canonical, shareable link for a recipe — what we store as sourceUrl. */
 export function kptnCookShareUrl(id: KptnCookId, slug: string): string {
   const safe = slug.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'rezept';
@@ -337,7 +371,8 @@ function tidy(amount: number): number {
 function ingredientName(raw: RawIngredient, amount: number | null): string | null {
   const details = raw.ingredient;
   if (!details) return null;
-  const plural = amount === null ? false : amount !== 1;
+  // "2 Gurken" and "80 g Erbsen", but "½ Gurke".
+  const plural = amount !== null && amount > 1;
   return localized(details.numberTitle, plural ? 'plural' : 'singular')
     ?? localized(details.uncountableTitle)
     ?? localized(details.title)

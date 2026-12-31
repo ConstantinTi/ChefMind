@@ -3,6 +3,7 @@ import { relations } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { UNIT_IDS } from '@/domain/units/units';
 import { GROCERY_CATEGORIES } from '@/domain/shopping/categories';
+import type { RecipeContent } from '@/domain/recipe/adjust';
 
 /**
  * Text ULID primary keys rather than integer rowids.
@@ -148,6 +149,20 @@ export const stepIngredients = sqliteTable('step_ingredients', {
     .references(() => recipeIngredients.id, { onDelete: 'cascade' }),
   portion: real('portion').notNull().default(1),
 }, (t) => [primaryKey({ columns: [t.stepId, t.recipeIngredientId] })]);
+
+export const REVISION_TRIGGERS = ['start', 'adjust', 'editor', 'mcp', 'restore'] as const;
+
+/** One row per content state of a recipe, so no change is ever final. */
+export const recipeRevisions = sqliteTable('recipe_revisions', {
+  id: id(),
+  recipeId: text('recipe_id').notNull().references(() => recipes.id, { onDelete: 'cascade' }),
+  createdAt: ts('created_at').notNull().$defaultFn(now),
+  trigger: text('trigger', { enum: REVISION_TRIGGERS }).notNull(),
+  /** What the cook typed, for changes made in natural language. */
+  instruction: text('instruction'),
+  content: text('content', { mode: 'json' }).$type<RecipeContent>().notNull(),
+  nutritionSource: text('nutrition_source', { enum: ['ai', 'manual'] }),
+}, (t) => [index('recipe_revisions_recipe_idx').on(t.recipeId)]);
 
 export const tags = sqliteTable('tags', {
   id: id(),
