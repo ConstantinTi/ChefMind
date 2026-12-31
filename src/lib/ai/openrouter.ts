@@ -2,9 +2,12 @@ import OpenAI from 'openai';
 import { z } from 'zod';
 import { zodResponseFormat } from 'openai/helpers/zod';
 import type { RecipeDraft } from '@/domain/recipe/types';
-import { AiNutritionSchema, AiRecipeSchema, toNutrition, type AiRecipe } from './schemas';
 import {
-  NUTRITION_PROMPT, PHOTO_DISH_PROMPT, PHOTO_RECIPE_PROMPT, SYSTEM_PROMPT, TEXT_RECIPE_PROMPT,
+  AiDishIdeasSchema, AiNutritionSchema, AiRecipeSchema, toIdeaDishes, toNutrition, type AiRecipe,
+} from './schemas';
+import {
+  COOK_SYSTEM_PROMPT, dishIdeasPrompt, NUTRITION_PROMPT, PHOTO_DISH_PROMPT, PHOTO_RECIPE_PROMPT,
+  SYSTEM_PROMPT, TEXT_RECIPE_PROMPT, writeRecipePrompt,
 } from './prompts';
 import { describeDraft } from './anthropic';
 import type { AiProvider, ImageInput } from './provider';
@@ -31,13 +34,14 @@ export function createOpenRouterProvider(): AiProvider {
 
   async function complete<T>(
     content: OpenAI.Chat.Completions.ChatCompletionContentPart[],
-    schema: typeof AiRecipeSchema | typeof AiNutritionSchema,
+    schema: typeof AiRecipeSchema | typeof AiNutritionSchema | typeof AiDishIdeasSchema,
     schemaName: string,
+    system = SYSTEM_PROMPT,
   ): Promise<T> {
     const response = await client.chat.completions.parse({
       model,
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: system },
         { role: 'user', content },
       ],
       response_format: zodResponseFormat(schema, schemaName),
@@ -77,6 +81,20 @@ export function createOpenRouterProvider(): AiProvider {
         'naehrwerte',
       );
       return toNutrition(raw);
+    },
+
+    async suggestDishes(request) {
+      return toIdeaDishes(await complete<z.infer<typeof AiDishIdeasSchema>>(
+        [{ type: 'text', text: dishIdeasPrompt(request) }],
+        AiDishIdeasSchema, 'ideen', COOK_SYSTEM_PROMPT,
+      ));
+    },
+
+    async writeRecipe(idea, { servings, wishes }) {
+      return complete<AiRecipe>(
+        [{ type: 'text', text: writeRecipePrompt(idea, servings, wishes) }],
+        AiRecipeSchema, 'rezept', COOK_SYSTEM_PROMPT,
+      );
     },
   };
 }

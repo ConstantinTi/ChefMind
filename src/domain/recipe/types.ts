@@ -123,7 +123,7 @@ export interface Recipe {
 }
 
 export interface ImportReview {
-  method: 'jsonld' | 'ai-text' | 'ai-photo' | 'parser';
+  method: 'jsonld' | 'ai-text' | 'ai-photo' | 'ai-idea' | 'parser';
   confidence: number | null;
   warnings: string[];
 }

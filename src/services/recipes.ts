@@ -427,6 +427,21 @@ export async function suggestRecipes(args: SuggestRecipesArgs) {
   return { suggestions: suggestions.slice(0, args.limit) };
 }
 
+/** The whole collection, trimmed to what the week suggestion decides on. */
+export async function listDinnerCandidates() {
+  const rows = await db.select({
+    id: recipes.id,
+    slug: recipes.slug,
+    title: recipes.title,
+    totalMinutes: recipes.totalMinutes,
+    isFavorite: recipes.isFavorite,
+    rating: recipes.rating,
+    servingUnit: recipes.servingUnit,
+  }).from(recipes).where(sql`${recipes.archivedAt} is null`);
+  const tagsByRecipe = await tagNamesFor(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, tags: tagsByRecipe.get(r.id) ?? [] }));
+}
+
 /** Every tag actually in use, with how many recipes carry it. Powers the
  *  filter row on the list page — tags that exist but are unused are noise. */
 export async function listTagsInUse(): Promise<Array<{ name: string; count: number }>> {

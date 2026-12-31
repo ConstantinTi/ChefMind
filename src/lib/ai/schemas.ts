@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { UNIT_IDS, isUnit } from '@/domain/units/units';
 import type { Quantity, Unit } from '@/domain/units/types';
 import type { RecipeDraft } from '@/domain/recipe/types';
+import type { IdeaDish } from '@/domain/planning/suggest';
 
 /**
  * The shape the model is constrained to return.
@@ -82,6 +83,26 @@ export const AiRecipeSchema = z.object({
 });
 
 export type AiRecipe = z.infer<typeof AiRecipeSchema>;
+
+export const AiDishIdeasSchema = z.object({
+  ideas: z.array(z.object({
+    title: z.string().describe('Name des Gerichts, auf Deutsch, höchstens 80 Zeichen.'),
+    description: z.string().describe('Ein kurzer Satz, was auf den Teller kommt.'),
+    totalMinutes: z.number().int().describe('Ungefähre Gesamtzeit in Minuten.'),
+  })),
+});
+
+/** Trims to the limits of the contract the idea has to pass on its way back. */
+export function toIdeaDishes(raw: z.infer<typeof AiDishIdeasSchema>): IdeaDish[] {
+  return raw.ideas
+    .filter((idea) => idea.title.trim())
+    .map((idea) => ({
+      kind: 'idea',
+      title: idea.title.trim().slice(0, 120),
+      description: idea.description.trim().slice(0, 500),
+      totalMinutes: idea.totalMinutes > 0 ? Math.round(idea.totalMinutes) : null,
+    }));
+}
 
 /** "" means "not present" — see the sentinel note above. */
 const text = (value: string): string | null => (value.trim() === '' ? null : value.trim());

@@ -217,6 +217,14 @@ bleibt unangetastet, im Regler steht sie weiterhin als „Original" daneben.
   278 MB freien Swap — 1888 MB nutzbar gegen 1966 MB Bedarf. Genau die 78 MB,
   an denen es lag. Mit 1,66 GB bleiben jetzt ~230 MB Luft; das ist wenig, und
   der nächste größere Import kann es wieder kippen.
+- **Der Wochenvorschlag schickt keine Rezepttitel an die KI.** Ob es ein Gericht
+  schon gibt, prüft `withoutKnownTitles()` lokal, dafür werden ein paar Ideen mehr
+  geholt. Die KI-Texte dazu laufen über `COOK_SYSTEM_PROMPT`: `SYSTEM_PROMPT`
+  verbietet das Erfinden von Zutaten, was für Importe richtig ist und ein neues
+  Rezept unmöglich macht.
+- **Actions, deren Fehler jemand lesen soll, liefern ihn zurück statt zu werfen.**
+  Next verschluckt geworfene Meldungen in Produktion. `planIdea()` gibt deshalb
+  `planned`, `occupied` oder `failed` samt Satz zurück.
 - Der Kochmodus-Link muss die aktuell gewählte Portionszahl mitgeben. Er lebt
   deshalb im `ServingsScaler` und nicht im Seitenkopf.
 

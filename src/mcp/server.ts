@@ -6,14 +6,18 @@ import {
 import {
   AddShoppingItemInput, BuildShoppingListInput, CheckShoppingItemInput,
   DeleteMealPlanEntryInput, GetMealPlanInput, GetShoppingListInput, SetMealPlanEntryInput,
+  SuggestMealPlanToolInput,
 } from '@/contracts/planning';
 import * as recipeService from '@/services/recipes';
 import * as planService from '@/services/mealplan';
+import * as suggestService from '@/services/suggest-week';
 import * as shoppingService from '@/services/shopping';
 import * as importService from '@/services/import';
 import { ImportFromPhotoToolInput } from '@/services/import';
 import { detectMediaType } from '@/lib/photos';
-import { renderMealPlan, renderRecipeList, renderRecipeMarkdown, renderShoppingList } from './render';
+import {
+  renderMealPlan, renderRecipeList, renderRecipeMarkdown, renderShoppingList, renderWeekSuggestion,
+} from './render';
 
 const VERSION = '0.1.0';
 
@@ -93,6 +97,18 @@ export function createChefMindMcpServer(opts: McpServerOptions = {}): McpServer 
     inputSchema: GetMealPlanInput,
     annotations: { readOnlyHint: true, idempotentHint: true },
   }, async (args) => text(renderMealPlan(await planService.getMealPlan(args))));
+
+  server.registerTool('suggest_meal_plan', {
+    title: 'Wochenplan vorschlagen',
+    description:
+      'Schlägt für die freien Abende einer Woche Rezepte aus der Sammlung vor und speichert nichts. '
+      + 'Übernehmen mit set_meal_plan_entry. Bleiben Abende frei, denk dir selbst Gerichte aus und '
+      + 'lege sie nach Rücksprache mit create_recipe (sourceType "ai") an.',
+    inputSchema: SuggestMealPlanToolInput,
+    annotations: { readOnlyHint: true },
+  }, async (args) => text(renderWeekSuggestion(
+    await suggestService.suggestWeek({ ...args, includeIdeas: false }),
+  )));
 
   server.registerTool('build_shopping_list', {
     title: 'Einkaufsliste erstellen',
