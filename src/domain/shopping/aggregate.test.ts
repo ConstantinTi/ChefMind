@@ -203,6 +203,14 @@ describe('hand-typed shopping items', () => {
     }
   });
 
+  it('files cooking oils with the sauces, not with the olives or the nuts', () => {
+    for (const oil of ['Olivenöl', 'Rapsöl', 'Sonnenblumenöl', 'Sesamöl', 'Walnussöl', 'natives Olivenöl extra']) {
+      expect(categorizeIngredient(oil), oil).toBe('spices_sauces');
+    }
+    expect(categorizeIngredient('Oliven')).toBe('canned_jarred');
+    expect(categorizeIngredient('Thunfisch in Olivenöl')).toBe('meat_fish');
+  });
+
   it('does not let the broad words swallow more specific ingredients', () => {
     expect(categorizeIngredient('Gemüsebrühe')).toBe('spices_sauces');
     expect(categorizeIngredient('Fleischbrühe')).toBe('spices_sauces');

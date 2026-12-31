@@ -23,7 +23,7 @@ vi.mock('@/lib/ai/provider', () => ({
 const { db } = await import('@/db/client');
 const { mealPlanEntries, recipes } = await import('@/db/schema');
 const { RecipeInputSchema } = await import('@/contracts/common');
-const { createRecipe, getRecipe } = await import('./recipes');
+const { createRecipe, getRecipe, updateRecipe } = await import('./recipes');
 const { getMealPlan, setMealPlanEntry } = await import('./mealplan');
 const { planDinners, planIdea, suggestWeek } = await import('./suggest-week');
 
@@ -63,7 +63,7 @@ function aiRecipe(): AiRecipe {
     }],
     steps: [{ groupLabel: '', text: 'Lachs backen.', durationMinutes: 20, temperatureC: 180 }],
     tags: [], notes: '',
-    nutritionPerServing: { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
+    nutritionPerServing: { kcal: 520, protein: 35, carbs: 0, fat: 30, fiber: 0 },
     confidence: 1, warnings: [],
   };
 }
@@ -158,6 +158,20 @@ describe('planIdea', () => {
     expect(recipe.sourceType).toBe('ai');
     expect(recipe.importReview).toMatchObject({ method: 'ai-idea', confidence: null });
     expect(recipe.importReview!.warnings[0]).toContain('KI erfunden');
+  });
+
+  it('keeps nutrition marked as an estimate until somebody changes a number', async () => {
+    await planIdea({ date: '2027-01-04', idea: idea('Ofenlachs') });
+    const [row] = await db.select({ id: recipes.id }).from(recipes);
+    const estimate = { kcal: 520, protein: 35, carbs: null, fat: 30, fiber: null };
+    expect((await getRecipe(row!.id))!.nutrition).toEqual({ ...estimate, source: 'ai' });
+
+    // The editor posts every field back, also when only the title was fixed.
+    const renamed = await updateRecipe({ id: row!.id, patch: { title: 'Lachs', nutrition: estimate } });
+    expect(renamed.nutrition!.source).toBe('ai');
+
+    const corrected = await updateRecipe({ id: row!.id, patch: { nutrition: { ...estimate, kcal: 480 } } });
+    expect(corrected.nutrition!.source).toBe('manual');
   });
 
   it('does not pay for a recipe when the evening is taken', async () => {

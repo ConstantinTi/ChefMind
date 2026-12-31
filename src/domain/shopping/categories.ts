@@ -60,7 +60,12 @@ const KEYWORDS: ReadonlyArray<[GroceryCategory, readonly string[]]> = [
     'paprikapulver', 'curry', 'zimt', 'muskat', 'oregano', 'thymian', 'rosmarin', 'kümmel',
     'majoran', 'safran', 'kurkuma', 'piment', 'anis', 'estragon', 'wacholder', 'beifuß',
     'chili', 'lorbeer', 'vanille', 'kräuter', 'gewürz', 'mayonnaise', 'sauce', 'worcester',
-    'gemüsebrühe', 'fleischbrühe']],
+    'gemüsebrühe', 'fleischbrühe',
+    // Spelled out because "öl" only matches as a whole word, and "Olivenöl"
+    // would otherwise be found by "oliven" and end up with the tins.
+    'olivenöl', 'rapsöl', 'sonnenblumenöl', 'sesamöl', 'pflanzenöl', 'speiseöl', 'bratöl',
+    'kokosöl', 'erdnussöl', 'walnussöl', 'kürbiskernöl', 'leinöl', 'distelöl', 'keimöl',
+    'trüffelöl', 'chiliöl']],
   ['drinks', ['wasser', 'wein', 'bier', 'saft', 'kaffee', 'tee', 'cola', 'sekt', 'rum',
     'cognac', 'likör', 'sprudel', 'apfelsaft', 'orangensaft']],
   ['household', ['backpapier', 'alufolie', 'frischhaltefolie', 'zahnstocher', 'küchengarn',

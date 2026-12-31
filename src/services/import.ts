@@ -103,6 +103,8 @@ async function maybeSave(
     importConfidence: review.confidence,
     importWarnings: review.warnings,
     importReviewedAt: null,
+    // createRecipe() assumes a person typed the numbers. Here a model did.
+    ...(draft.nutrition && review.method.startsWith('ai-') ? { nutritionSource: 'ai' as const } : {}),
   }).where(eq(recipes.id, created.id));
   return (await getRecipe(created.id)) ?? created;
 }

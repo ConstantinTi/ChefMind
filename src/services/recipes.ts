@@ -347,6 +347,13 @@ export async function createRecipe(input: CreateRecipeArgs): Promise<Recipe> {
   return created;
 }
 
+/** The editor posts nutrition back on every save. Only a changed number makes it
+ *  the cook's own — fixing a typo in the title must not vouch for an estimate. */
+function sameNutrition(next: RecipeInput['nutrition'], current: Recipe['nutrition']): boolean {
+  return (['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const)
+    .every((key) => (next?.[key] ?? null) === (current?.[key] ?? null));
+}
+
 export async function updateRecipe({ id, patch }: UpdateRecipeArgs): Promise<Recipe> {
   const existing = await getRecipe(id);
   if (!existing) throw new Error(`Rezept nicht gefunden: ${id}`);
@@ -361,7 +368,8 @@ export async function updateRecipe({ id, patch }: UpdateRecipeArgs): Promise<Rec
   await db.update(recipes).set({
     ...columns,
     ...(patch.title ? { slug: await uniqueSlug(patch.title, existing.id) } : {}),
-    ...(patch.nutrition !== undefined ? { nutritionSource: patch.nutrition ? 'manual' as const : null } : {}),
+    ...(patch.nutrition !== undefined && !sameNutrition(patch.nutrition, existing.nutrition)
+      ? { nutritionSource: patch.nutrition ? 'manual' as const : null } : {}),
     totalMinutes,
     updatedAt: new Date(),
   }).where(eq(recipes.id, existing.id));
