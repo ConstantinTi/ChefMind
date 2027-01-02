@@ -4,6 +4,7 @@ import {
   photos, recipeIngredients, recipeSteps, recipeTags, recipes, stepIngredients, tags,
 } from '@/db/schema';
 import type { Recipe, ScaledRecipe } from '@/domain/recipe/types';
+import type { RecipeChoice } from '@/domain/recipe/search';
 import { computeTotalMinutes, normalizeName, scaleRecipe, slugify } from '@/domain/recipe/derive';
 import type {
   CreateRecipeArgs, GetRecipeArgs, ListRecipesArgs, SuggestRecipesArgs, UpdateRecipeArgs,
@@ -139,6 +140,18 @@ export async function listRecipes(args: ListRecipesArgs): Promise<{ recipes: Rec
       sourceType: r.sourceType,
     })),
   };
+}
+
+/**
+ * Every recipe, reduced to what a picker needs. Unlike `listRecipes()` there is
+ * no limit: a recipe missing from the picker could not be planned at all.
+ */
+export async function listRecipeChoices(): Promise<RecipeChoice[]> {
+  const rows = await db.select({ id: recipes.id, title: recipes.title }).from(recipes)
+    .where(sql`${recipes.archivedAt} is null`)
+    .orderBy(desc(recipes.isFavorite), desc(recipes.updatedAt));
+  const tagsByRecipe = await tagNamesFor(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, tags: tagsByRecipe.get(r.id) ?? [] }));
 }
 
 async function thumbsFor(photoIds: ReadonlyArray<string | null>): Promise<Map<string, string>> {
