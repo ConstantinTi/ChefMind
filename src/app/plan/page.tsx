@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { addDays, getMealPlan, SLOT_LABELS, startOfWeek, toIsoDate } from '@/services/mealplan';
-import { listRecipes } from '@/services/recipes';
+import { listRecipeChoices } from '@/services/recipes';
 import {
   deleteMealPlanEntryAction, moveMealPlanEntryAction, setMealPlanEntryAction,
 } from '@/app/actions';
+import { RecipePicker } from '@/components/RecipePicker';
 import { WeekSuggestion } from '@/components/WeekSuggestion';
 import { freeDinnerDates } from '@/domain/planning/suggest';
 import { isAiConfigured } from '@/lib/ai/provider';
@@ -27,9 +28,9 @@ export default async function MealPlanPage({
   const { woche } = await searchParams;
   const weekStart = woche ?? startOfWeek();
 
-  const [plan, { recipes }] = await Promise.all([
+  const [plan, recipes] = await Promise.all([
     getMealPlan({ weekStart }),
-    listRecipes({ limit: 200, offset: 0 }),
+    listRecipeChoices(),
   ]);
 
   const thisWeek = startOfWeek() === weekStart;
@@ -152,10 +153,7 @@ export default async function MealPlanPage({
                             <option key={slot} value={slot}>{SLOT_LABELS[slot]}</option>
                           ))}
                         </select>
-                        <select name="recipeId" defaultValue="" required aria-label="Rezept" className={`${inputClassCompact} text-xs`}>
-                          <option value="">— Rezept wählen —</option>
-                          {recipes.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
-                        </select>
+                        <RecipePicker recipes={recipes} />
                         {/* Leer lassen = Portionszahl des Rezepts. Die Einkaufsliste
                             rechnet später genau auf diesen Wert hoch. */}
                         <input
